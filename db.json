@@ -1,0 +1,12 @@
+{
+  "users": {
+    "926443088": {
+      "name": "Dens",
+      "balance": 0,
+      "amount": 70
+    }
+  },
+  "cycleId": 0,
+  "botMessageId": null,
+  "countedUsers": []
+}
