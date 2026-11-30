@@ -1,9 +1,9 @@
 {
   "users": {
-    "926443088": {
-      "name": "Dens",
+    "123456789": {
+      "name": "ExampleUser",
       "balance": 0,
-      "amount": 70
+      "amount": 35
     }
   },
   "cycleId": 0,

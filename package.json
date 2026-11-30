@@ -1,17 +1,17 @@
 {
+  "name": "tg-ytprem-notify",
+  "version": "1.0.0",
+  "description": "Telegram bot for tracking monthly group payments. Automatically charges members each month and shows payment status.",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "keywords": ["telegram", "bot", "payments", "cron"],
+  "author": "mizuo-san",
+  "license": "ISC",
   "dependencies": {
     "dotenv": "^17.3.1",
     "node-cron": "^4.2.1",
     "telegraf": "^4.16.3"
-  },
-  "name": "tg-ytprem-notify",
-  "version": "1.0.0",
-  "main": "bot.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": ""
+  }
 }

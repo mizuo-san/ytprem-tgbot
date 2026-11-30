@@ -7,92 +7,82 @@ require('dotenv').config();
 
 const bot = new Telegraf(process.env.BOT_TOKEN);
 
-console.log(process.env.ADMIN_ID);
 const adminIdEnv = parseInt(process.env.ADMIN_ID);
 const groupIdEnv = parseInt(process.env.GROUP_ID);
 
 function loadDB() {
-    console.log('DB loaded');
-    return JSON.parse(fs.readFileSync('db.json', 'utf-8'));
+    try {
+        return JSON.parse(fs.readFileSync('db.json', 'utf-8'));
+    } catch (err) {
+        console.error('Failed to load DB:', err.message);
+        process.exit(1);
+    }
 }
 
 function saveDB(data) {
-    fs.writeFileSync('db.json', JSON.stringify(data, null, 2));
-    console.log('DB saved');
+    try {
+        fs.writeFileSync('db.json', JSON.stringify(data, null, 2));
+    } catch (err) {
+        console.error('Failed to save DB:', err.message);
+    }
 }
 
 function buildList(db) {
-    console.log('Building list');
     let text = `Оплата за місяць:\n\n`;
     for (const userId in db.users) {
         const user = db.users[userId];
-        const mark = user.balance > 0 ? '\u274C' : '\u2705';
+        const mark = user.balance > 0 ? '❌' : '✅';
         text += `${user.name}: ${user.balance} ${mark}\n`;
     }
-    console.log('List built');
     return text;
 }
 
 bot.command('id', (ctx) => {
     ctx.reply(`Ваш айді: ${ctx.from.id}`);
-    console.log('ID command executed');
 });
 
 bot.on(message('text'), (ctx, next) => {
     if (!ctx.chat || ctx.chat.type === 'private') return;
-    console.log('Message received from group');
 
     const db = loadDB();
     const user = ctx.from;
     let newFlag = false;
-    console.log(`Processing message from user: ${user.id} - ${user.first_name}`);
-    console.log(`newFlag: ${newFlag}`);
 
     if (!db.users[user.id]) {
-        console.log(user.id + '|' + adminIdEnv);
         if (user.is_bot || user.id === adminIdEnv) {
-            console.log('Message from bot or admin ignored');
             return next();
         }
-        console.log('New user detected, adding to DB');
         newFlag = true;
         db.users[user.id] = {
             name: user.first_name,
             balance: 0,
             amount: config.defaultAmount
         };
-        console.log(`User added to DB: ${user.id} - ${user.first_name}`);
         saveDB(db);
-        console.log('DB updated with new user');
     }
 
     if (!db.countedUsers.includes(user.id) && newFlag === false) {
-        console.log(`Counting user: ${user.id} - ${user.first_name}`);
         db.users[user.id].balance -= db.users[user.id].amount;
         db.countedUsers.push(user.id);
         saveDB(db);
-        console.log(`User counted: ${user.id} - ${user.first_name}, new balance: ${db.users[user.id].balance}`);
     }
-    newFlag = false;
-    console.log('Message processed');
+
     return next();
 });
 
 bot.command('set', (ctx) => {
-    console.log('Set command received');
     const args = ctx.message.text.split(' ');
     const userID = args[1];
     const name = args[2];
     const amount = parseInt(args[3], 10);
     const balance = parseInt(args[4], 10);
 
-    const adminId = ctx.from.id;
-    if (adminId !== adminIdEnv) {
-        return ctx.reply('<!>');
+    if (ctx.from.id !== adminIdEnv) {
+        return ctx.reply('⛔ Доступ заборонено');
     }
 
-    if (isNaN(userID)) {
-        return ctx.reply('<!>');
+    if (!userID || isNaN(parseInt(userID))) {
+        return ctx.reply('⚠️ Вкажіть коректний ID користувача');
     }
 
     const db = loadDB();
@@ -103,35 +93,26 @@ bot.command('set', (ctx) => {
             balance: balance || 0,
             amount: amount || config.defaultAmount
         };
-
         saveDB(db);
-        return ctx.reply('\u2705 ++');
+        return ctx.reply('✅ Користувача додано');
     }
 
     db.users[userID].name = name;
     db.users[userID].amount = amount;
     db.users[userID].balance = balance;
     saveDB(db);
-    console.log(`User updated: ${userID} - ${name}, amount: ${amount}, balance: ${balance}`);
-    return ctx.reply('\u2705 +');
+    return ctx.reply('✅ Дані оновлено');
 });
 
 bot.command('list', (ctx) => {
-    console.log('List command received');
-    const adminId = ctx.from.id;
-    if (adminId !== adminIdEnv) {
-        return ctx.reply('<!>');
+    if (ctx.from.id !== adminIdEnv) {
+        return ctx.reply('⛔ Доступ заборонено');
     }
-    console.log('List command executed by admin');
     const db = loadDB();
     const text = buildList(db);
     ctx.reply(text);
-    console.log(ctx.chat.id);
-    console.log('List sent');
-    console.log(db.countedUsers);
 });
 
-// cron.schedule('* * * * *', async () => {
 cron.schedule('0 0 1 * *', async () => {
     const db = loadDB();
 
@@ -139,17 +120,20 @@ cron.schedule('0 0 1 * *', async () => {
     db.countedUsers = [];
 
     for (const userId in db.users) {
-        const user = db.users[userId];
-        user.balance += user.amount;
+        db.users[userId].balance += db.users[userId].amount;
     }
 
     const text = buildList(db);
 
-    const message = await bot.telegram.sendMessage(groupIdEnv, text);
-    db.botMessageId = message.message_id;
+    try {
+        const msg = await bot.telegram.sendMessage(groupIdEnv, text);
+        db.botMessageId = msg.message_id;
+    } catch (err) {
+        console.error('Failed to send monthly message:', err.message);
+    }
 
     saveDB(db);
-    console.log('Monthly cycle completed');
+    console.log('Monthly cycle completed, cycleId:', db.cycleId);
 });
 
 bot.launch();
